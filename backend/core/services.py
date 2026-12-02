@@ -13,7 +13,7 @@ from django.utils.text import slugify
 from .cache_utils import cached_value
 from .models import *
 from .serializers import *
-from .subscriptions import free_mcq_ids, normalized_free_access, subscription_payload
+from .subscriptions import free_mcq_ids, get_subscription_config, has_premium_access, normalized_free_access, subscription_payload
 
 PERMISSION_CATALOG=['super_admin_permission','add_mcq','edit_own_mcq','edit_any_mcq','delete_own_mcq','delete_any_mcq','review_mcq','approve_mcq','reject_mcq','bulk_import_mcqs','manage_categories','manage_subcategories','manage_child_categories','manage_papers','manage_jobs','manage_job_years','manage_guides','delete_guides','manage_posts','publish_posts','delete_posts','manage_pdfs','delete_pdfs','manage_latest_jobs','delete_latest_jobs','manage_current_affairs','manage_seo','view_reports','resolve_reports','view_analytics','view_logs','manage_users','manage_admins','assign_roles','change_permissions','manage_settings','manage_footer','manage_legal_pages','manage_social_links','manage_ads','backup','restore_backup']
 ENTITY_MODELS={'categories':Category,'subcategories':Subcategory,'children':ChildCategory,'papers':Paper,'jobs':Job,'years':JobYear}
@@ -1050,9 +1050,13 @@ def _attach_important_flags(objects):
 
 def mcq_levels_data(user,country=None,category_id=None,year_id=None):
     """Return stable 100-question level cards for MCQ tracks, categories or a Past Paper."""
-    free_ids=free_mcq_ids(user,country=country)
-    free=normalized_free_access()
-    is_free_account=free_ids is not None
+    # Level cards only need to know whether the account is entitled to all
+    # content. Building the full free-MCQ ID set here scans every approved
+    # question and is unnecessary; mcq_page applies the detailed free limits
+    # when a learner actually opens a level.
+    config=get_subscription_config()
+    free=normalized_free_access(config)
+    is_free_account=not (has_premium_access(user) or is_admin(user))
     if user and getattr(user,'is_authenticated',False):
         country=country_for_user(user) or country
     base=MCQ.objects.filter(status='approved')
@@ -1094,7 +1098,7 @@ def mcq_levels_data(user,country=None,category_id=None,year_id=None):
         all_ids=ids_by_track['regular']+ids_by_track['important']
     latest_by_id={}
     if user and getattr(user,'is_authenticated',False) and all_ids:
-        attempts_qs=Attempt.objects.filter(user=user,mcq__status='approved')
+        attempts_qs=Attempt.objects.filter(user=user,mcq__status='approved',mcq_id__in=base.values('pk'))
         if country:
             attempts_qs=attempts_qs.filter(mcq__country__iexact=str(country).strip())
         latest_attempts=(

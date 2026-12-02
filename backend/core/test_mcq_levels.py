@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth.models import AnonymousUser, User
 from django.test import TestCase, override_settings
@@ -63,6 +64,17 @@ class McqLevelAccessTests(TestCase):
                 "free_pdf_ids": [],
             },
         )
+
+    def test_level_cards_do_not_build_the_full_free_mcq_id_set(self):
+        with patch(
+            "core.services.free_mcq_ids",
+            side_effect=AssertionError("Level cards must not scan all free MCQ IDs."),
+        ):
+            data = mcq_levels_data(AnonymousUser(), country="Pakistan")
+
+        self.assertEqual(data["regular"]["total_cards"], 0)
+        self.assertEqual(data["important"]["total_cards"], 0)
+
 
     def test_regular_level_eleven_cannot_be_filled_by_free_category_questions(self):
         self.make_mcqs(1, 1001, self.category)
