@@ -4616,7 +4616,7 @@ window.Admin=(()=>{
   const groups=[
    ['Content','Create and manage learner-facing material.',[['posts','Blog','edit',(MCQ.db.posts||[]).length+' posts','posts'],['pdfs-manager','PDF Resources','download',(MCQ.db.pdfs||[]).length+' PDF resources','pdfs'],['latest-jobs-manager','Latest Jobs','briefcase',(MCQ.db.latestJobs||[]).length+' announcements','latestJobs']]],
    ['People','Accounts, staff access and permission control.',[['users','Users','user',learners.length+' learner accounts','users'],['admins','Admins','shield',staff.length+' administrator accounts','admins'],['roles','Roles & Permissions','shield','Global defaults and access model','roles']]],
-   ['Site Config','Branding, public pages, social links and monetization.',[['site-settings','Website Settings','settings','Website name, description and default country','settings'],...(MCQ.role()==='super-admin'?[['countries','Countries','globe','Manage signup countries and live MCQ totals','system']]:[]),['page-seo','Page Titles & Descriptions','search','Edit public hub titles and Google descriptions','system'],['footer','Footer Settings','grid','Footer links and visibility','footer'],['legal-pages','Legal Pages','paper','About, Privacy, Terms and policies','legal'],['social-links','Social Links','share','URLs, icons and visibility','social'],['ads','Ads & Analytics','chart','Advertising slots and analytics IDs','ads']]],
+   ['Site Config','Branding, public pages, social links and monetization.',[['site-settings','Website Settings','settings','Website name, description and default country','settings'],...(MCQ.role()==='super-admin'?[['subscriptions','Subscriptions & Pricing','credit-card','Raast payments, plan prices and free MCQ level allowances','system'],['countries','Countries','globe','Manage signup countries and live MCQ totals','system']]:[]),['page-seo','Page Titles & Descriptions','search','Edit public hub titles and Google descriptions','system'],['footer','Footer Settings','grid','Footer links and visibility','footer'],['legal-pages','Legal Pages','paper','About, Privacy, Terms and policies','legal'],['social-links','Social Links','share','URLs, icons and visibility','social'],['ads','Ads & Analytics','chart','Advertising slots and analytics IDs','ads']]],
    ['Data / Safety','Recovery, reporting, backups and collection health.',[['trash','Trash & Recovery','archive',trash+' recovery items','restore'],['backup','Backup / Export','download','Export data safely','backup'],['reports','Reports','flag',(MCQ.db.reports||[]).length+' content reports','reports'],['analytics','Collection Analytics','chart','Website content statistics','analytics']]]
   ];
   const allowed=([path,title,ic,desc,cap])=>path==='countries'?MCQ.role()==='super-admin':cap==='roles'?MCQ.role()==='super-admin':MCQ.allowed(cap),renderCard=([path,title,ic,desc])=>link(url(path),`<span class="settings-hub-icon">${icon(ic)}</span><span><strong>${e(title)}</strong><small>${e(desc)}</small></span>${icon('arrow')}`,'card settings-hub-card clickable');
@@ -5074,7 +5074,7 @@ window.MCQSubscriptions = (() => {
  const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const money = amount => 'Rs. ' + Number(amount || 0).toLocaleString('en-PK');
  const keys = ['monthly','quarterly','yearly'];
- let publicData = null, publicPending = null, adminData = null, adminPending = null;
+ let publicData = null, publicPending = null, adminData = null, adminPending = null, adminLoadError = '';
  let paymentHistory = [], paymentHistoryFor = '', paymentHistoryPending = null, paymentHistoryPendingFor = '', paymentHistoryError = '';
  let selectedPlan = '', notice = '', noticeKind = 'info', busy = false;
  const activeAdminRoute = () => String(window.App?.route?.path || '').split('/')[1] === 'subscriptions';
@@ -5095,7 +5095,7 @@ window.MCQSubscriptions = (() => {
  function loadAdmin(force=false){
   if(adminPending)return adminPending;
   if(adminData&&!force)return Promise.resolve(adminData);
-  adminPending=window.Auth.request('/admin/subscriptions').then(data=>{adminData=data;return data;}).finally(()=>{adminPending=null;});
+  adminPending=window.Auth.request('/admin/subscriptions').then(data=>{adminData=data;adminLoadError='';return data;}).finally(()=>{adminPending=null;});
   return adminPending;
  }
  function loadPaymentHistory(force=false){
@@ -5197,7 +5197,10 @@ window.MCQSubscriptions = (() => {
   return window.UI.layout('<div class="container page subscription-page"><section class="subscription-hero"><p class="eyebrow">PREPARE SMARTER WITH MCQCAMPUS</p><h1>One free plan. Three ways to go Pro.</h1><p>Start with free practice, or unlock every MCQ level, Important MCQs, category and Past Paper with Pro.</p><div class="subscription-hero-points"><span>✓ Free plan available forever</span><span>✓ One-time Raast payment</span><span>✓ Super Admin verifies every receipt</span></div></section>'+currentNotice+paymentHistoryPanel()+alert+'<section class="subscription-plans-heading" aria-labelledby="subscription-plans-title"><div><p class="eyebrow">SIMPLE, TRANSPARENT PLANS</p><h2 id="subscription-plans-title">Choose your access</h2><p>All prices are in Pakistani Rupees. Pro access is activated after payment approval.</p></div><span class="subscription-no-renewal">✓ No automatic renewal</span></section><section class="subscription-plan-grid" aria-label="Free and Pro subscription plans">'+cards+'</section>'+payment+'<section class="subscription-faq"><h2>Frequently asked questions</h2><details><summary>When does Pro access start?</summary><p>After you submit your payment proof, the Super Admin checks the transaction and approves it. Pro begins after approval.</p></details><details><summary>Which payment methods are supported?</summary><p>Pay by scanning the Raast QR code or sending payment to the configured Raast ID shown in the payment window.</p></details><details><summary>Which proof files can I upload?</summary><p>Upload a PNG, JPG, WebP screenshot or a PDF receipt up to 5 MB.</p></details><details><summary>Does submitting a receipt unlock the website?</summary><p>No. Access is granted only when the Super Admin approves the payment request.</p></details></section></div>');
  }
  function adminPanel(){
-  if(!adminData)return '<div class="subscription-admin"><div class="notice">Loading subscription requests and payment settings…</div></div>';
+  if(!adminData){
+   const message=adminLoadError||'Loading subscription requests and payment settings…';
+   return '<div class="subscription-admin"><div class="notice '+(adminLoadError?'error':'')+'" role="'+(adminLoadError?'alert':'status')+'">'+esc(message)+'</div>'+(adminLoadError?'<button type="button" class="btn secondary" data-sub-refresh>Retry loading settings</button>':'')+'</div>';
+  }
   const s=adminData.settings||{}, plans=s.plans||{}, free=s.free_access||{};
   const proofRows=(adminData.proofs||[]).map(p=>{
    const pending=p.status==='pending';
@@ -5222,7 +5225,7 @@ window.MCQSubscriptions = (() => {
  async function refreshAdmin(){
   showMessage('');
   try{await loadAdmin(true);window.App?.render();}
-  catch(error){showMessage(error.message||'Could not load subscription administration.','error');adminData={settings:{},proofs:[],active_subscriptions:[],pending_count:0};window.App?.render();}
+  catch(error){showMessage(error.message||'Could not load subscription administration.','error');adminData=null;adminLoadError=error.message||'Could not load subscription administration.';window.App?.render();}
  }
  function afterRender(base){
   if(base==='pricing'&&!user()){paymentHistory=[];paymentHistoryFor='';paymentHistoryError='';}
@@ -5233,7 +5236,7 @@ window.MCQSubscriptions = (() => {
    loadPaymentHistory().then(()=>{if(window.App?.route?.path==='pricing')window.App.render();}).catch(()=>{if(window.App?.route?.path==='pricing')window.App.render();});
   }
   if(base==='super-admin'&&activeAdminRoute()&&!adminData&&!adminPending){
-   loadAdmin().then(()=>{if(activeAdminRoute())window.App.render();}).catch(error=>{showMessage(error.message,'error');adminData={settings:{},proofs:[],active_subscriptions:[],pending_count:0};if(activeAdminRoute())window.App.render();});
+   loadAdmin().then(()=>{if(activeAdminRoute())window.App.render();}).catch(error=>{showMessage(error.message,'error');adminData=null;adminLoadError=error.message||'Could not load subscription administration.';if(activeAdminRoute())window.App.render();});
   }
  }
  document.addEventListener('click',async event=>{
