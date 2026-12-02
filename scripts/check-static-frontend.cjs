@@ -107,6 +107,8 @@ check(runtime.includes("'signin':'login'") && runtime.includes("'signup':'regist
 check(runtime.includes('data-pricing-retry') && runtime.includes('subscription-unavailable'), 'pricing failures show a retry state instead of empty-price plans');
 check(runtime.includes('const configuredFeatures=Array.isArray(p.features)?p.features:[];'), 'pricing cards render the configured plan features');
 check(runtime.includes("name_'+key+'" ) && runtime.includes("features_'+key+'"), 'Super Admin can edit paid plan names and features');
+check(runtime.includes("'subscriptions','Subscriptions & Pricing'"), 'Super Admin subscription pricing is discoverable from Settings');
+check(runtime.includes('adminLoadError') && runtime.includes('Retry loading settings'), 'subscription settings API failures show an actionable retry state');
 check(html.includes('auth-story-points') && css.includes('body.auth-screen .auth-layout > .auth-story'), 'sign-in and sign-up pages have responsive welcome panels');
 check(runtime.includes('function ensureLevelDialog()') && runtime.includes('dialog.showModal()'), 'MCQ level cards open an accessible preview and Start dialog');
 check(runtime.includes("notice.textContent='MCQs could not be loaded. Please check your connection and try again.'") && runtime.includes('Retry loading MCQs'), 'failed public MCQ requests show an accessible retry state');
